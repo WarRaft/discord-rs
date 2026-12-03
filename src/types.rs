@@ -1,6 +1,8 @@
+//! Discord's objects as the gateway and the API give them.
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use crate::discord::message::attachment::Attachment;
+use crate::attachment::Attachment;
 
 // Discord Gateway opcodes
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,7 +43,7 @@ pub enum EventType {
 }
 
 impl EventType {
-    pub fn from_str(s: &str) -> Self {
+    pub fn from_name(s: &str) -> Self {
         match s {
             "READY" => Self::Ready,
             "RESUMED" => Self::Resumed,
@@ -50,12 +52,6 @@ impl EventType {
             _ => Self::Unknown,
         }
     }
-}
-
-// Gateway response
-#[derive(Debug, Deserialize)]
-pub struct GatewayResponse {
-    pub url: String,
 }
 
 // Discord event from WebSocket
@@ -75,13 +71,12 @@ impl DiscordEvent {
     pub fn event_type(&self) -> EventType {
         self.t
             .as_deref()
-            .map(EventType::from_str)
+            .map(EventType::from_name)
             .unwrap_or(EventType::Unknown)
     }
 }
 
 // Interaction from Discord
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct Interaction {
     pub id: String,
@@ -94,21 +89,18 @@ pub struct Interaction {
     pub user: Option<InteractionUser>,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct InteractionUser {
     pub id: String,
     pub username: String,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct InteractionMessage {
     pub id: Option<String>,
     pub attachments: Option<Vec<Attachment>>,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct InteractionData {
     pub name: String,
@@ -116,20 +108,17 @@ pub struct InteractionData {
     pub options: Option<Vec<InteractionOption>>,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct InteractionOption {
     pub name: String,
     pub value: Option<Value>,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct InteractionResolved {
     pub messages: Option<std::collections::HashMap<String, ResolvedMessage>>,
 }
 
-#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 pub struct ResolvedMessage {
     pub id: String,
@@ -171,10 +160,8 @@ impl std::fmt::Display for DiscordErrorResponse {
             write!(f, " (retry after {:.3}s)", retry)?;
         }
 
-        if let Some(global) = self.global {
-            if global {
-                write!(f, " [GLOBAL]")?;
-            }
+        if self.global == Some(true) {
+            write!(f, " [GLOBAL]")?;
         }
 
         if let Some(errors) = &self.errors {
@@ -198,8 +185,7 @@ pub struct ApplicationInfo {
 // Gateway Bot info with session limits
 #[derive(Debug, Deserialize)]
 pub struct GatewayBotInfo {
-    #[allow(dead_code)]
-    pub url: String,
+        pub url: String,
     pub shards: i32,
     pub session_start_limit: SessionStartLimit,
 }

@@ -1,4 +1,4 @@
-use crate::error::BotError;
+use crate::error::Error;
 use bytes::Bytes;
 use futures_util::{StreamExt, stream::FuturesOrdered};
 use reqwest::{Client, header::CONTENT_TYPE};
@@ -48,7 +48,6 @@ pub struct AttachmentMemory {
     pub bytes: Bytes,
     pub error: Option<String>,
     pub filename_stem: String,
-    #[allow(dead_code)]
     pub filename_extension: Option<String>,
 }
 
@@ -77,7 +76,7 @@ impl From<Attachment> for AttachmentMemory {
 }
 
 impl AttachmentMemory {
-    pub async fn download(&mut self, client: &Client) -> Result<(), BotError> {
+    pub async fn download(&mut self, client: &Client) -> Result<(), Error> {
         let resp = client
             .get(&self.meta.url)
             .send()
@@ -104,17 +103,16 @@ impl AttachmentMemory {
     }
 }
 
+/// Attachments downloaded, `concurrency` at a time, in their order.
 pub trait AttachmentVecExt: Sized {
-    async fn download_all(self, concurrency: usize) -> Vec<AttachmentMemory>;
+    fn download_all(self, concurrency: usize) -> impl std::future::Future<Output = Vec<AttachmentMemory>> + Send;
 }
 
 impl AttachmentVecExt for Vec<Attachment> {
     async fn download_all(self, concurrency: usize) -> Vec<AttachmentMemory> {
         let client = Client::new();
         let sem = Arc::new(Semaphore::new(concurrency.max(1)));
-        let client = client.clone();
         let mut ordered = FuturesOrdered::new();
-
         for a in self {
             let c = client.clone();
             let sem = sem.clone();
@@ -123,7 +121,6 @@ impl AttachmentVecExt for Vec<Attachment> {
                 AttachmentMemory::try_from_remote(a, &c).await
             });
         }
-
         let mut out = Vec::new();
         while let Some(item) = ordered.next().await {
             out.push(item);
